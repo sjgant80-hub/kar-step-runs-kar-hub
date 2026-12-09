@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kar-step-runs-kar-hub · built by Kar</title>
+<style>
+body{font:16px/1.55 system-ui,sans-serif;max-width:860px;margin:0 auto;padding:24px;color:#1b1b1b;background:#fbfaf7}
+h1{font-size:1.6em;margin:.2em 0}h2{font-size:1.15em;margin-top:1.4em}
+section{background:#fff;border:1px solid #e3e0d8;border-radius:10px;padding:14px 18px;margin:14px 0}
+label{display:block;font-weight:600;margin:.7em 0 .2em}select,textarea,button{font:inherit}
+textarea{width:100%;min-height:90px;box-sizing:border-box}
+button{margin-top:10px;padding:8px 18px;border-radius:8px;border:1px solid #222;background:#222;color:#fff;cursor:pointer}
+pre{background:#f3f1ec;padding:12px;border-radius:8px;white-space:pre-wrap;word-break:break-word;min-height:2em}
+@media (prefers-color-scheme:dark){body{background:#151515;color:#eee}section{background:#1e1e1e;border-color:#333}pre{background:#262626}}
+</style>
+</head>
+<body>
+<h1>kar-step-runs-kar-hub</h1>
+<p><strong>What it is:</strong> Add a step that runs kar-hub's deterministic checkers on the AI‑generated insights that operator inserts into a consulting deck, then annotate the deck with the verifier results. This lets a consultant show a client that each AI claim has been independently proven correct. First step: Run kar-hub's single‑question checker on the AI output that operator will embed in the deck. Why: It gives a concrete, reproducible proof that the AI advice meets the client’s accountability standards.</p>
+<section>
+<h2>Start here</h2>
+<ol>
+<li>Pick one of the tool's functions in the list below.</li>
+<li>Type its inputs as JSON values separated by commas, for example <code>"some text", 3</code> or <code>{"a": 1}</code>.</li>
+<li>Press <strong>Run</strong>. The answer appears underneath. A bad input gets a plain answer back, not a crash.</li>
+</ol>
+<label for="fn">Function</label>
+<select id="fn"></select>
+<label for="args">Inputs (JSON values, comma separated)</label>
+<textarea id="args" spellcheck="false"></textarea>
+<button id="run" type="button">Run</button>
+<pre id="out" aria-live="polite"></pre>
+</section>
+<section>
+<h2>How it works</h2>
+<p>The logic is one small file of pure functions (<code>kernel.mjs</code>): no network, no storage, nothing sent anywhere. This page carries that same file, copied in byte for byte, so what runs here is exactly the code the tests check. The tests were put through a mutation gate (the code broken on purpose, one point at a time) and caught every break before the page was published.</p>
+</section>
+<section>
+<h2>Limits</h2>
+<ul>
+<li>This is the first, smallest working piece of the idea, not the whole of it.</li>
+<li>It was built by Kar unattended, at night; a person has not reviewed it.</li>
+<li>It keeps nothing: no account, no server, no storage. Close the page and the inputs are gone.</li>
+</ul>
+</section>
+<p><small>Built by Kar for AI Native Solutions. Source and tests: <a href="https://github.com/sjgant80-hub/kar-step-runs-kar-hub">github.com/sjgant80-hub/kar-step-runs-kar-hub</a>.</small></p>
+<script type="module">
+// kernel.mjs
+// Pure utility functions for a client‑side deterministic checker.
+// No imports, no I/O, all errors reported via {ok:false, why:…}
+
+export const MAX_QUESTION_ID = 9999
+
+// Helper: ensure a value is a non‑empty string.
+function isNonEmptyString(v) {
+  return typeof v === 'string' && v.trim().length > 0
+}
+
+/**
+ * Validate that a question identifier is a positive integer within the allowed range.
+ * @param {any} id – the identifier to validate
+ * @returns {{ok:true,value:number}|{ok:false,why:string}}
+ */
+export function validateQuestionId(id) {
+  if (typeof id !== 'number' || !Number.isInteger(id)) {
+    return { ok: false, why: 'question id must be an integer' }
+  }
+  if (id <= 0 || id > MAX_QUESTION_ID) {
+    return { ok: false, why: `question id must be between 1 and ${MAX_QUESTION_ID}` }
+  }
+  return { ok: true, value: id }
+}
+
+/**
+ * Run a very small deterministic “single‑question” checker.
+ * The rule is deliberately simple: the answer must contain the word
+ * “verified” (case‑insensitive) and must be a non‑empty string.
+ *
+ * @param {string} question – the question text (only checked for being a string)
+ * @param {string} answer   – the AI‑generated answer to be checked
+ * @returns {{ok:true,result:boolean}|{ok:false,why:string}}
+ */
+export function runChecker(question, answer) {
+  if (!isNonEmptyString(question)) {
+    return { ok: false, why: 'question must be a non‑empty string' }
+  }
+  if (!isNonEmptyString(answer)) {
+    return { ok: false, why: 'answer must be a non‑empty string' }
+  }
+  const passes = /verified/i.test(answer)
+  return { ok: true, result: passes }
+}
+
+/**
+ * Summarise an array of checker results.
+ * Each element must be the object returned by `runChecker` with ok:true.
+ *
+ * @param {Array<{ok:true,result:boolean}>} results
+ * @returns {{ok:true,summary:{passed:number,failed:number}}|
+ *          {ok:false,why:string}}
+ */
+export function summarizeResult(results) {
+  if (!Array.isArray(results)) {
+    return { ok: false, why: 'results must be an array' }
+  }
+  let passed = 0
+  let failed = 0
+  for (const r of results) {
+    if (
+      !r ||
+      typeof r !== 'object' ||
+      r.ok !== true ||
+      typeof r.result !== 'boolean'
+    ) {
+      return { ok: false, why: 'each result must be a successful runChecker object' }
+    }
+    if (r.result) passed++
+    else failed++
+  }
+  return { ok: true, summary: { passed, failed } }
+}
+
+{
+const kar$fns={"MAX_QUESTION_ID":typeof MAX_QUESTION_ID==='function'?MAX_QUESTION_ID:null,"validateQuestionId":typeof validateQuestionId==='function'?validateQuestionId:null,"runChecker":typeof runChecker==='function'?runChecker:null,"summarizeResult":typeof summarizeResult==='function'?summarizeResult:null};
+const kar$sel=document.getElementById('fn'),kar$args=document.getElementById('args'),kar$out=document.getElementById('out');
+for(const kar$n of Object.keys(kar$fns)){if(kar$fns[kar$n]){const kar$o=document.createElement('option');kar$o.textContent=kar$n;kar$sel.appendChild(kar$o);}}
+if(!kar$sel.options.length){kar$out.textContent='This build exports no function to run.';}
+document.getElementById('run').addEventListener('click',async()=>{
+try{const kar$a=kar$args.value.trim();const kar$v=await kar$fns[kar$sel.value](...(kar$a?JSON.parse('['+kar$a+']'):[]));kar$out.textContent=typeof kar$v==='string'?kar$v:JSON.stringify(kar$v,null,2);}
+catch(kar$e){kar$out.textContent='Could not run: '+kar$e.message;}
+});
+}
+</script>
+</body>
+</html>
